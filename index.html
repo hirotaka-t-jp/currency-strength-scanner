@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <title>Currency Strength Scanner</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111827;
+      --panel: #1f2937;
+      --panel-2: #273449;
+      --line: #374151;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --green: #34d399;
+      --red: #fb7185;
+      --amber: #fbbf24;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: max(16px, env(safe-area-inset-top)) 12px max(24px, env(safe-area-inset-bottom));
+    }
+    main { width: 100%; max-width: 620px; margin: 0 auto; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin: 4px 2px 4px; }
+    h1 { font-size: 20px; line-height:1.25; margin:0; letter-spacing:-.4px; }
+    .version { color:#bbf7d0; background:#14532d; border:1px solid #166534; border-radius:999px; padding:5px 9px; font-size:11px; white-space:nowrap; }
+    .subtitle { color:var(--muted); font-size:11px; letter-spacing:1px; margin:8px 2px 20px; }
+    h2 { font-size:15px; margin:0 0 10px; }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:separate; border-spacing:4px 6px; table-layout:fixed; }
+    th { color:var(--muted); font-size:12px; font-weight:650; padding:4px 2px 7px; }
+    th:first-child { width:28%; text-align:left; }
+    td { padding:0; vertical-align:middle; }
+    .pair {
+      min-height:42px; display:flex; flex-direction:column; justify-content:center;
+      font-size:12px; font-weight:750; letter-spacing:-.2px; padding-left:2px;
+    }
+    .pair.aligned { color:var(--green); }
+    .aligned-tag { font-size:9px; color:var(--green); font-weight:700; margin-top:2px; }
+    select {
+      display:block; width:100%; min-width:0; height:42px; padding:0 2px;
+      border:1px solid var(--line); border-radius:9px; background:var(--panel-2);
+      color:var(--text); font-size:12px; font-weight:650; text-align:center;
+      text-align-last:center; appearance:auto;
+    }
+    select:focus { outline:2px solid #60a5fa; outline-offset:1px; }
+    .progress-line { display:flex; justify-content:space-between; color:var(--muted); font-size:12px; margin:10px 2px 6px; }
+    .progress-track { height:6px; background:#374151; border-radius:99px; overflow:hidden; }
+    .progress-fill { height:100%; width:0; background:var(--green); transition:width .15s ease; }
+    .divider { height:1px; background:var(--line); margin:22px 0 18px; }
+    .section-note { color:var(--muted); font-size:11px; margin:-4px 0 12px; }
+    .result-card { background:var(--panel); border:1px solid #303d50; border-radius:var(--radius); padding:13px 14px; margin:10px 0; }
+    .result-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:9px; font-size:14px; font-weight:750; }
+    .badge { font-size:10px; border-radius:999px; padding:4px 8px; background:#374151; color:#d1d5db; }
+    .badge.hot { color:#bbf7d0; background:#14532d; }
+    .badge.wait { color:#fde68a; background:#713f12; }
+    .hot-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:4px 0; }
+    .hot-pair { font-size:23px; font-weight:800; letter-spacing:-.7px; }
+    .hot-pair.aligned { color:var(--green); }
+    .direction { font-size:12px; font-weight:750; border-radius:999px; padding:6px 10px; }
+    .long { color:#bbf7d0; background:#14532d; }
+    .short { color:#fecdd3; background:#881337; }
+    .empty { color:var(--muted); font-size:13px; }
+    .caption { color:var(--muted); font-size:10px; line-height:1.5; margin-top:8px; }
+    .alignment { background:#123528; border:1px solid #166534; border-radius:var(--radius); padding:12px 14px; margin:14px 0; }
+    .alignment-title { color:#bbf7d0; font-size:13px; font-weight:750; margin-bottom:8px; }
+    .alignment-item { color:var(--green); font-size:14px; font-weight:750; padding:3px 0; }
+    button {
+      width:100%; min-height:44px; border:1px solid #4b5563; border-radius:11px;
+      background:transparent; color:#d1d5db; font-size:13px; font-weight:650; margin-top:12px;
+    }
+    button:active { background:#273449; }
+    @media (max-width:360px) {
+      body { padding-left:8px; padding-right:8px; }
+      table { border-spacing:3px 5px; }
+      th { font-size:11px; }
+      .pair { font-size:11px; }
+      select { font-size:11px; height:40px; }
+      .hot-pair { font-size:21px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Currency Strength Scanner</h1>
+    <span class="version">試作版 1.0</span>
+  </header>
+  <div class="subtitle">MANUAL INPUT · 4 CURRENCIES · 6 PAIRS</div>
+
+  <section aria-labelledby="input-title">
+    <h2 id="input-title">通貨ペア別・環境認識入力</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>PAIR</th><th>週足</th><th>日足</th><th>4H</th></tr></thead>
+        <tbody id="input-rows"></tbody>
+      </table>
+    </div>
+    <div class="progress-line"><span>入力済み項目</span><strong id="progress-count">0 / 18</strong></div>
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+  </section>
+
+  <div class="divider"></div>
+  <section aria-labelledby="hot-title">
+    <h2 id="hot-title">HOT PAIRS</h2>
+    <div class="section-note">各時間足で相対的な強弱差が最大のペア</div>
+    <div id="results"></div>
+    <div id="alignment"></div>
+  </section>
+
+  <button id="reset" type="button">↻　入力をリセット</button>
+  <p class="caption">※通貨強弱スコアは内部計算のみ。価格データを取得していないため、入力内容に基づく相対評価です。</p>
+</main>
+
+<script>
+(() => {
+  const pairs = [
+    { name: "GBP/USD", base: "GBP", quote: "USD" },
+    { name: "GBP/JPY", base: "GBP", quote: "JPY" },
+    { name: "EUR/GBP", base: "EUR", quote: "GBP" },
+    { name: "EUR/USD", base: "EUR", quote: "USD" },
+    { name: "EUR/JPY", base: "EUR", quote: "JPY" },
+    { name: "USD/JPY", base: "USD", quote: "JPY" }
+  ];
+  const timeframes = ["週足", "日足", "4H"];
+  const values = {};
+  timeframes.forEach(tf => pairs.forEach(pair => values[`${tf}|${pair.name}`] = ""));
+
+  const rows = document.getElementById("input-rows");
+  pairs.forEach(pair => {
+    const tr = document.createElement("tr");
+    const pairCell = document.createElement("td");
+    pairCell.innerHTML = `<div class="pair" data-pair-label="${pair.name}">${pair.name}</div>`;
+    tr.appendChild(pairCell);
+
+    timeframes.forEach(tf => {
+      const td = document.createElement("td");
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", `${pair.name} ${tf}`);
+      select.innerHTML = `
+        <option value="">選択</option>
+        <option value="base">${pair.base}</option>
+        <option value="equal">互角</option>
+        <option value="quote">${pair.quote}</option>`;
+      select.addEventListener("change", () => {
+        values[`${tf}|${pair.name}`] = select.value;
+        render();
+      });
+      td.appendChild(select);
+      tr.appendChild(td);
+    });
+    rows.appendChild(tr);
+  });
+
+  function analyze() {
+    const output = {};
+    timeframes.forEach(tf => {
+      const complete = pairs.every(p => values[`${tf}|${p.name}`] !== "");
+      const score = { GBP: 0, USD: 0, JPY: 0, EUR: 0 };
+      pairs.forEach(p => {
+        const v = values[`${tf}|${p.name}`];
+        if (v === "base") { score[p.base]++; score[p.quote]--; }
+        else if (v === "quote") { score[p.base]--; score[p.quote]++; }
+      });
+      const differences = pairs.map(p => ({
+        name: p.name,
+        diff: score[p.base] - score[p.quote]
+      }));
+      const max = Math.max(0, ...differences.map(x => Math.abs(x.diff)));
+      output[tf] = {
+        complete,
+        top: complete && max > 0
+          ? differences.filter(x => Math.abs(x.diff) === max && x.diff !== 0)
+              .map(x => ({ name: x.name, direction: x.diff > 0 ? "LONG" : "SHORT" }))
+          : []
+      };
+    });
+    return output;
+  }
+
+  function render() {
+    const filled = Object.values(values).filter(Boolean).length;
+    document.getElementById("progress-count").textContent = `${filled} / 18`;
+    document.getElementById("progress-fill").style.width = `${filled / 18 * 100}%`;
+
+    const analysis = analyze();
+    const aligned = pairs.filter(pair => {
+      const selected = timeframes.map(tf => analysis[tf].top.find(x => x.name === pair.name));
+      return selected.every(Boolean) && selected.every(x => x.direction === selected[0].direction);
+    });
+
+    document.querySelectorAll("[data-pair-label]").forEach(label => {
+      const isAligned = aligned.some(p => p.name === label.dataset.pairLabel);
+      label.classList.toggle("aligned", isAligned);
+      const oldTag = label.querySelector(".aligned-tag");
+      if (oldTag) oldTag.remove();
+      if (isAligned) {
+        const tag = document.createElement("span");
+        tag.className = "aligned-tag";
+        tag.textContent = "3TF一致";
+        label.appendChild(tag);
+      }
+    });
+
+    const results = document.getElementById("results");
+    results.innerHTML = "";
+    timeframes.forEach(tf => {
+      const data = analysis[tf];
+      const card = document.createElement("div");
+      card.className = "result-card";
+      const head = document.createElement("div");
+      head.className = "result-head";
+      const title = document.createElement("span");
+      title.textContent = tf;
+      const badge = document.createElement("span");
+      badge.className = "badge";
+      if (!data.complete) {
+        badge.classList.add("wait");
+        badge.textContent = "入力待ち";
+      } else if (data.top.length) {
+        badge.classList.add("hot");
+        badge.textContent = "HOT";
+      } else {
+        badge.textContent = "候補なし";
+      }
+      head.append(title, badge);
+      card.appendChild(head);
+
+      if (!data.complete) {
+        const msg = document.createElement("div");
+        msg.className = "empty";
+        msg.textContent = "6ペアすべて入力すると判定されます。";
+        card.appendChild(msg);
+      } else if (!data.top.length) {
+        const msg = document.createElement("div");
+        msg.className = "empty";
+        msg.textContent = "明確な候補なし — 強弱差がありません。";
+        card.appendChild(msg);
+      } else {
+        data.top.forEach(item => {
+          const line = document.createElement("div");
+          line.className = "hot-row";
+          const pairName = document.createElement("span");
+          pairName.className = "hot-pair";
+          pairName.textContent = item.name;
+          if (aligned.some(p => p.name === item.name)) pairName.classList.add("aligned");
+          const direction = document.createElement("span");
+          direction.className = `direction ${item.direction.toLowerCase()}`;
+          direction.textContent = item.direction;
+          line.append(pairName, direction);
+          card.appendChild(line);
+        });
+        if (data.top.length > 1) {
+          const note = document.createElement("div");
+          note.className = "caption";
+          note.textContent = "同率1位の候補です。";
+          card.appendChild(note);
+        }
+      }
+      results.appendChild(card);
+    });
+
+    const alignment = document.getElementById("alignment");
+    alignment.innerHTML = "";
+    if (aligned.length) {
+      const wrap = document.createElement("div");
+      wrap.className = "alignment";
+      const title = document.createElement("div");
+      title.className = "alignment-title";
+      title.textContent = "✓ 全時間足で方向一致";
+      wrap.appendChild(title);
+      aligned.forEach(pair => {
+        const item = document.createElement("div");
+        item.className = "alignment-item";
+        item.textContent = `${pair.name} · ${analysis[timeframes[0]].top.find(x => x.name === pair.name).direction}`;
+        wrap.appendChild(item);
+      });
+      alignment.appendChild(wrap);
+    }
+  }
+
+  document.getElementById("reset").addEventListener("click", () => {
+    Object.keys(values).forEach(key => values[key] = "");
+    document.querySelectorAll("select").forEach(select => select.value = "");
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
